@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { db } from "../components/Firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, getDocs, collection } from "firebase/firestore";
 import { useAuth } from "../components/useAuth";
 import { Star, ShieldCheck, Truck, Clock, Heart, ShoppingBag, ArrowLeft, Share2, Info, Leaf, Sparkles, Utensils } from 'lucide-react';
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "react-hot-toast";
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -36,16 +37,24 @@ const ProductDetail = () => {
 
     try {
       const itemRef = doc(db, "users", user.uid, collectionName, product.id);
+      // Check if item already exists
+      const snap = await getDoc(itemRef);
+      const existingQty = snap.exists() ? snap.data().quantity || 1 : 0;
+      
       await setDoc(itemRef, {
         name: product.name,
         price: product.price,
-        image: product.image || product.images?.[0] || "",
+        image: product.imageUrl || product.image || product.images?.[0] || "",
+        imageUrl: product.imageUrl || product.image || product.images?.[0] || "",
         addedAt: new Date().toISOString(),
-        quantity: quantity
+        quantity: existingQty + quantity,
+        productId: product.id
       });
-      // Premium notification logic could go here
+      
+      toast.success(`Added to ${collectionName === "cart" ? "Tiffin Box" : "Wishlist"}!`);
     } catch (error) {
       console.error(`Error adding to ${collectionName}:`, error);
+      toast.error(`Failed to add to ${collectionName}`);
     }
   };
 
@@ -105,7 +114,7 @@ const ProductDetail = () => {
           >
             <div className="relative aspect-[4/5] bg-white rounded-[48px] overflow-hidden border border-gray-100 group shadow-[0_30px_100px_rgba(15,52,29,0.04)]">
               <img
-                src={product.image}
+                src={product.imageUrl || product.image || ""}
                 alt={product.name}
                 className="w-full h-full object-cover transform transition-transform duration-1000 group-hover:scale-110"
               />

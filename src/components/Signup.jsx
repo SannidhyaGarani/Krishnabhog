@@ -18,10 +18,12 @@ const Signup = () => {
     setError("");
     setLoading(true);
     try {
+      console.log("Attempting signup with email:", email);
       await signup(email, password, displayName);
       navigate("/");
-    } catch {
-      setError("We couldn't create your account. Please try again.");
+    } catch (err) {
+      console.error("Signup error:", err);
+      setError(err.message || "We couldn't create your account. Please try again.");
     } finally {
       setLoading(false);
     }

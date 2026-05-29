@@ -17,10 +17,12 @@ const Login = () => {
     setError("");
     setLoading(true);
     try {
+      console.log("Attempting login with email:", email);
       await login(email, password);
       navigate("/");
-    } catch {
-      setError("The credentials provided do not match our records.");
+    } catch (err) {
+      console.error("Login error:", err);
+      setError(err.message || "The credentials provided do not match our records.");
     } finally {
       setLoading(false);
     }

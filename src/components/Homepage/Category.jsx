@@ -1,36 +1,58 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ShoppingCart, Leaf } from 'lucide-react';
-import { Link } from 'react-router-dom';
-
-const thalis = [
-  {
-    name: "Basic Home Thali",
-    price: 120,
-    desc: "Dal, 2 Roti, Mix Sabzi, Rice, Salad, Sweet",
-    image: "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&q=80&w=500",
-  },
-  {
-    name: "Premium Thali",
-    price: 199,
-    desc: "Dal, 2 Roti, 2 Sabzi, Rice, Salad, Sweet",
-    image: "https://images.unsplash.com/photo-1567337710282-00832b415979?auto=format&fit=crop&q=80&w=500",
-  },
-  {
-    name: "Student Meal Pack",
-    price: 110,
-    desc: "Filling & healthy meal perfect for students",
-    image: "https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&q=80&w=500",
-  },
-  {
-    name: "Family Meal Pack",
-    price: 300,
-    desc: "Best for family – Full meal pack",
-    image: "https://images.unsplash.com/photo-1631515243349-e0cb75fb8d3a?auto=format&fit=crop&q=80&w=500",
-  },
-];
+import { Link, useNavigate } from 'react-router-dom';
+import { getProducts } from '../../services/productService';
+import { useAuth } from '../../components/useAuth';
+import { db } from '../../components/Firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { toast } from 'react-hot-toast';
 
 const CategorySection = () => {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const unsubscribe = getProducts((data) => {
+      setProducts(data);
+      setLoading(false);
+    });
+    return unsubscribe;
+  }, []);
+
+  const addToCart = async (product, e) => {
+    e.stopPropagation();
+    if (!user) {
+      navigate("/login");
+      return;
+    }
+
+    try {
+      const itemRef = doc(db, "users", user.uid, "cart", product.id);
+      const snap = await getDoc(itemRef);
+      const existingQty = snap.exists() ? snap.data().quantity || 1 : 0;
+      
+      await setDoc(itemRef, {
+        name: product.name,
+        price: product.price,
+        image: product.imageUrl,
+        imageUrl: product.imageUrl,
+        addedAt: new Date().toISOString(),
+        quantity: existingQty + 1,
+        productId: product.id
+      });
+      
+      toast.success("Added to Tiffin Box!");
+    } catch (error) {
+      console.error("Error adding to cart:", error);
+      toast.error("Failed to add to cart");
+    }
+  };
+
+  const availableProducts = products.filter(p => p.available !== false).slice(0, 4);
+
   return (
     <section className="py-10 md:py-16 bg-[#fdf7ef]/40 relative overflow-hidden">
       
@@ -40,7 +62,7 @@ const CategorySection = () => {
       
       <div className="max-w-[1450px] mx-auto">
         
-        {/* PREMIUM UPPER HEADER (Perfectly matched to image_aec428.png) */}
+        {/* PREMIUM UPPER HEADER */}
         <div className="px-6 lg:px-10 flex flex-col sm:flex-row sm:items-end justify-between mb-8 md:mb-10 gap-4">
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5 text-[#0f341d] font-bold text-xs tracking-[0.15em] uppercase">
@@ -68,56 +90,73 @@ const CategorySection = () => {
           </Link>
         </div>
 
-        {/* ROW GRID CONTAINER (5-Column Layout Layout Matching the Ad Visuals) */}
+        {/* ROW GRID CONTAINER */}
         <div 
           className="flex overflow-x-auto pb-6 lg:pb-0 lg:overflow-visible lg:grid lg:grid-cols-5 gap-5 lg:gap-6 snap-x snap-mandatory scrollbar-hide px-6 lg:px-10"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
-          {thalis.map((thali, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.1, duration: 0.5 }}
-              className="min-w-[280px] sm:min-w-[300px] lg:min-w-0 snap-center bg-white rounded-2xl border border-gray-100 p-3.5 flex flex-col justify-between group hover:shadow-[0_15px_35px_rgba(15,52,29,0.06)] hover:-translate-y-1.5 transition-all duration-500"
-            >
-              <div>
-                {/* Crop-Perfect Aspect Frame */}
-                <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-gray-50">
-                  <img
-                    src={thali.image}
-                    alt={thali.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  />
-                </div>
-
-                {/* Info Text Area Container */}
-                <div className="pt-4 px-1">
-                  <h3 className="text-base sm:text-lg font-bold text-[#0f341d] tracking-tight group-hover:text-[#e15a25] transition-colors duration-300">
-                    {thali.name}
-                  </h3>
-                  
-                  <p className="text-xl font-black text-[#e15a25] mt-1.5">
-                    ₹{thali.price}
-                  </p>
-                  
-                  <p className="text-xs sm:text-sm text-gray-500 font-medium leading-relaxed mt-2 min-h-[40px]">
-                    {thali.desc}
-                  </p>
+          {loading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="min-w-[280px] sm:min-w-[300px] lg:min-w-0 snap-center bg-white rounded-2xl border border-gray-100 p-3.5">
+                <div className="aspect-[4/3] rounded-xl bg-gray-100 animate-pulse"></div>
+                <div className="pt-4 px-1 space-y-2">
+                  <div className="h-5 bg-gray-100 rounded animate-pulse"></div>
+                  <div className="h-6 w-20 bg-gray-100 rounded animate-pulse"></div>
+                  <div className="h-10 bg-gray-100 rounded animate-pulse"></div>
                 </div>
               </div>
+            ))
+          ) : (
+            availableProducts.map((thali, i) => (
+              <motion.div
+                key={thali.id}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1, duration: 0.5 }}
+                className="min-w-[280px] sm:min-w-[300px] lg:min-w-0 snap-center bg-white rounded-2xl border border-gray-100 p-3.5 flex flex-col justify-between group hover:shadow-[0_15px_35px_rgba(15,52,29,0.06)] hover:-translate-y-1.5 transition-all duration-500 cursor-pointer"
+                onClick={() => navigate(`/product/${thali.id}`)}
+              >
+                <div>
+                  {/* Crop-Perfect Aspect Frame */}
+                  <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-gray-50">
+                    <img
+                      src={thali.imageUrl}
+                      alt={thali.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    />
+                  </div>
 
-              {/* Bottom Right Aligned Floating Shopping Cart Trigger */}
-              <div className="flex justify-end pt-3 px-1">
-                <button className="w-9 h-9 rounded-full bg-[#0f341d] hover:bg-[#e15a25] text-white flex items-center justify-center shadow-sm hover:shadow transition-all duration-300 transform active:scale-95">
-                  <ShoppingCart className="w-4 h-4" />
-                </button>
-              </div>
-            </motion.div>
-          ))}
+                  {/* Info Text Area Container */}
+                  <div className="pt-4 px-1">
+                    <h3 className="text-base sm:text-lg font-bold text-[#0f341d] tracking-tight group-hover:text-[#e15a25] transition-colors duration-300">
+                      {thali.name}
+                    </h3>
+                    
+                    <p className="text-xl font-black text-[#e15a25] mt-1.5">
+                      ₹{thali.price}
+                    </p>
+                    
+                    <p className="text-xs sm:text-sm text-gray-500 font-medium leading-relaxed mt-2 min-h-[40px]">
+                      {thali.description}
+                    </p>
+                  </div>
+                </div>
 
-          {/* SPECIAL RICH BRAND CTA CARD (5th Column Item matching image_aec428.png) */}
+                {/* Bottom Right Aligned Floating Shopping Cart Trigger */}
+                <div className="flex justify-end pt-3 px-1">
+                  <button 
+                    onClick={(e) => addToCart(thali, e)}
+                    className="w-9 h-9 rounded-full bg-[#0f341d] hover:bg-[#e15a25] text-white flex items-center justify-center shadow-sm hover:shadow transition-all duration-300 transform active:scale-95"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                  </button>
+                </div>
+              </motion.div>
+            ))
+          )}
+
+          {/* SPECIAL RICH BRAND CTA CARD */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}

@@ -1,42 +1,57 @@
-import React, { useEffect, useState } from "react";
-import { useAuth } from "../components/useAuth";
-import { db } from "../components/Firebase";
-import { collection, getDocs, doc, deleteDoc } from "firebase/firestore";
-import { Link } from "react-router-dom";
-import { ShoppingBag, Trash2, ArrowLeft, ShieldCheck, Truck, Clock, Leaf, ShoppingCart } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '../components/useAuth';
+import { db } from '../components/Firebase';
+import { collection, getDocs, doc, deleteDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { Link, useNavigate } from 'react-router-dom';
+import { ShoppingBag, Trash2, ArrowLeft, ShieldCheck, Truck, Clock, Leaf, ShoppingCart, Plus, Minus } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { toast } from 'react-hot-toast';
 
 const Cart = () => {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
-    const load = async () => {
-      if (!user) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const snap = await getDocs(collection(db, "users", user.uid, "cart"));
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setItems(list);
-      } catch (error) {
-        console.error("Error loading cart:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+    const unsub = onSnapshot(collection(db, "users", user.uid, "cart"), (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      setItems(list);
+      setLoading(false);
+    }, (error) => {
+      console.error("Error loading cart:", error);
+      setLoading(false);
+    });
+    return unsub;
   }, [user]);
 
   const removeItem = async (id) => {
     if (!user) return;
     try {
       await deleteDoc(doc(db, "users", user.uid, "cart", id));
-      setItems((prev) => prev.filter((i) => i.id !== id));
+      toast.success("Item removed");
     } catch (error) {
       console.error("Error removing item:", error);
+      toast.error("Failed to remove item");
+    }
+  };
+
+  const updateQuantity = async (id, newQty) => {
+    if (!user || newQty < 1) return;
+    try {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      await setDoc(doc(db, "users", user.uid, "cart", id), {
+        ...item,
+        quantity: newQty
+      });
+    } catch (error) {
+      console.error("Error updating quantity:", error);
+      toast.error("Failed to update quantity");
     }
   };
 
@@ -78,7 +93,7 @@ const Cart = () => {
     );
   }
 
-  const total = items.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+  const total = items.reduce((sum, i) => sum + (Number(i.price) || 0) * (i.quantity || 1), 0);
 
   return (
     <div className="min-h-screen bg-[#fdf7ef] pt-24 pb-20 px-6 overflow-hidden">
@@ -113,7 +128,7 @@ const Cart = () => {
                     className="group relative bg-white rounded-[32px] p-6 flex flex-col sm:flex-row items-center gap-8 transition-all duration-500 hover:shadow-[0_20px_60px_rgba(15,52,29,0.05)] border border-gray-100"
                   >
                     <div className="w-32 h-32 rounded-2xl overflow-hidden bg-[#fdf7ef] border border-gray-100 flex-shrink-0">
-                      <img src={item.image} alt={item.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                      <img src={item.imageUrl || item.image} alt={item.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                     </div>
                     
                     <div className="flex-1 text-center sm:text-left">
@@ -123,7 +138,22 @@ const Cart = () => {
                         <span>Freshly Prepared</span>
                       </div>
                       <div className="mt-4 flex items-center justify-center sm:justify-start gap-4">
-                        <span className="text-2xl font-black text-[#0f341d]">₹{Number(item.price)}</span>
+                        <div className="flex items-center gap-2 bg-gray-100 rounded-xl p-1">
+                          <button 
+                            onClick={() => updateQuantity(item.id, (item.quantity || 1) - 1)}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white transition-colors"
+                          >
+                            <Minus size={16} />
+                          </button>
+                          <span className="w-8 text-center font-bold">{item.quantity || 1}</span>
+                          <button 
+                            onClick={() => updateQuantity(item.id, (item.quantity || 1) + 1)}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white transition-colors"
+                          >
+                            <Plus size={16} />
+                          </button>
+                        </div>
+                        <span className="text-2xl font-black text-[#0f341d]">₹{Number(item.price) * (item.quantity || 1)}</span>
                       </div>
                     </div>
 
@@ -183,9 +213,10 @@ const Cart = () => {
 
               <button 
                 disabled={items.length === 0}
+                onClick={() => navigate('/checkout')}
                 className="w-full py-5 rounded-2xl bg-[#0f341d] text-white font-black text-lg hover:bg-[#e15a25] transition-all transform active:scale-[0.98] disabled:opacity-30 disabled:pointer-events-none shadow-xl shadow-[#0f341d]/20 mb-8 uppercase tracking-widest"
               >
-                Place Order Now
+                Proceed to Checkout
               </button>
 
               {/* Quality & Trust Badges */}
