@@ -22,8 +22,8 @@ import Blog from "./pages/Blog";
 import ScrollToTop from "./components/ScrollToTop";
 import Preloader from "./pages/Preloader";
 import Breadcrumbs from "./components/Breadcrumbs";
-import AdminLogin from "./pages/admin/AdminLogin";
-import AdminSignup from "./pages/admin/AdminSignup";
+import AdminLogin from "./pages/Admin/AdminLogin";
+import AdminSignup from "./pages/Admin/AdminSignup";
 import DeliveryLogin from "./pages/delivery/DeliveryLogin";
 import DeliveryDashboard from "./pages/delivery/DeliveryDashboard";
 import DeliveryOrders from "./pages/delivery/DeliveryOrders";
@@ -34,11 +34,11 @@ import OrderSuccess from "./pages/OrderSuccess";
 import OrderTracking from "./pages/OrderTracking";
 import AdminLayout from "./components/admin/AdminLayout";
 import ProtectedRoute from "./components/admin/ProtectedRoute";
-import DashboardHome from "./pages/admin/DashboardHome";
-import ProductManagement from "./pages/admin/ProductManagement";
-import OrderManagement from "./pages/admin/OrderManagement";
-import DeliveryPartnerManagement from "./pages/admin/DeliveryPartnerManagement";
-import Settings from "./pages/admin/Settings";
+import DashboardHome from "./pages/Admin/DashboardHome";
+import ProductManagement from "./pages/Admin/ProductManagement";
+import OrderManagement from "./pages/Admin/OrderManagement";
+import DeliveryPartnerManagement from "./pages/Admin/DeliveryPartnerManagement";
+import Settings from "./pages/Admin/Settings";
 import { Toaster } from "react-hot-toast";
 
 const AppRoutes = () => {
